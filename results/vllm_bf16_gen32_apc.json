@@ -1,0 +1,45 @@
+{
+  "engine": "vllm",
+  "label": "bf16_gen32_apc",
+  "model": "Qwen/Qwen3-Reranker-4B",
+  "max_tokens": 32,
+  "num_requests": 128,
+  "runs": [
+    {
+      "concurrency": 1,
+      "wall_sec": 20.737,
+      "req_per_sec": 6.17,
+      "output_tok_per_sec": 92.6,
+      "ttft_p50_ms": 23.21,
+      "ttft_p95_ms": 29.42,
+      "tpot_p50_ms": 9.51,
+      "tpot_p95_ms": 18.71,
+      "e2e_p50_ms": 39.53,
+      "e2e_p95_ms": 322.26
+    },
+    {
+      "concurrency": 8,
+      "wall_sec": 3.3,
+      "req_per_sec": 38.78,
+      "output_tok_per_sec": 568.4,
+      "ttft_p50_ms": 40.37,
+      "ttft_p95_ms": 49.75,
+      "tpot_p50_ms": 11.19,
+      "tpot_p95_ms": 22.16,
+      "e2e_p50_ms": 58.22,
+      "e2e_p95_ms": 402.2
+    },
+    {
+      "concurrency": 32,
+      "wall_sec": 1.232,
+      "req_per_sec": 103.91,
+      "output_tok_per_sec": 1536.7,
+      "ttft_p50_ms": 66.95,
+      "ttft_p95_ms": 122.7,
+      "tpot_p50_ms": 13.77,
+      "tpot_p95_ms": 28.01,
+      "e2e_p50_ms": 134.14,
+      "e2e_p95_ms": 571.66
+    }
+  ]
+}

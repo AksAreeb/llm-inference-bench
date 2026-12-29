@@ -1,0 +1,137 @@
+{
+  "gpu_name": "NVIDIA GeForce RTX 4090",
+  "torch_version": "2.4.1+cu124",
+  "triton_version": "3.0.0",
+  "rmsnorm_residual": [
+    {
+      "op": "fused_rmsnorm_residual",
+      "M": 512,
+      "N": 2560,
+      "max_abs_err_bf16": 0.03125,
+      "eager_ms": 0.0588,
+      "compile_ms": 0.015,
+      "triton_ms": 0.0143,
+      "speedup_vs_eager": 4.13,
+      "speedup_vs_compile": 1.05,
+      "eager_gbps": 178.3,
+      "compile_gbps": 699.1,
+      "triton_gbps": 736.1
+    },
+    {
+      "op": "fused_rmsnorm_residual",
+      "M": 2048,
+      "N": 2560,
+      "max_abs_err_bf16": 0.03125,
+      "eager_ms": 0.148,
+      "compile_ms": 0.0546,
+      "triton_ms": 0.0527,
+      "speedup_vs_eager": 2.81,
+      "speedup_vs_compile": 1.03,
+      "eager_gbps": 283.5,
+      "compile_gbps": 768.5,
+      "triton_gbps": 795.3
+    },
+    {
+      "op": "fused_rmsnorm_residual",
+      "M": 4096,
+      "N": 2560,
+      "max_abs_err_bf16": 0.03125,
+      "eager_ms": 0.3781,
+      "compile_ms": 0.1023,
+      "triton_ms": 0.1011,
+      "speedup_vs_eager": 3.74,
+      "speedup_vs_compile": 1.01,
+      "eager_gbps": 221.9,
+      "compile_gbps": 819.9,
+      "triton_gbps": 830.2
+    },
+    {
+      "op": "fused_rmsnorm_residual",
+      "M": 2048,
+      "N": 4096,
+      "max_abs_err_bf16": 0.03125,
+      "eager_ms": 0.2585,
+      "compile_ms": 0.0905,
+      "triton_ms": 0.082,
+      "speedup_vs_eager": 3.15,
+      "speedup_vs_compile": 1.1,
+      "eager_gbps": 259.6,
+      "compile_gbps": 741.7,
+      "triton_gbps": 818.9
+    },
+    {
+      "op": "fused_rmsnorm_residual",
+      "M": 4096,
+      "N": 4096,
+      "max_abs_err_bf16": 0.03125,
+      "eager_ms": 0.8931,
+      "compile_ms": 0.1645,
+      "triton_ms": 0.1504,
+      "speedup_vs_eager": 5.94,
+      "speedup_vs_compile": 1.09,
+      "eager_gbps": 150.3,
+      "compile_gbps": 816.1,
+      "triton_gbps": 892.6
+    },
+    {
+      "op": "fused_rmsnorm_residual",
+      "M": 2048,
+      "N": 8192,
+      "max_abs_err_bf16": 0.03125,
+      "eager_ms": 0.898,
+      "compile_ms": 0.1747,
+      "triton_ms": 0.153,
+      "speedup_vs_eager": 5.87,
+      "speedup_vs_compile": 1.14,
+      "eager_gbps": 149.5,
+      "compile_gbps": 768.5,
+      "triton_gbps": 877.4
+    }
+  ],
+  "binary_rerank_prob": [
+    {
+      "op": "fused_binary_rerank_prob",
+      "batch": 32,
+      "vocab": 151936,
+      "max_abs_err": 1e-07,
+      "full_vocab_softmax_ms": 0.0713,
+      "two_token_eager_ms": 0.0081,
+      "triton_ms": 0.0036,
+      "speedup_vs_full_softmax": 19.6,
+      "speedup_vs_two_token": 2.23
+    },
+    {
+      "op": "fused_binary_rerank_prob",
+      "batch": 128,
+      "vocab": 151936,
+      "max_abs_err": 1e-07,
+      "full_vocab_softmax_ms": 0.3483,
+      "two_token_eager_ms": 0.0084,
+      "triton_ms": 0.0038,
+      "speedup_vs_full_softmax": 92.3,
+      "speedup_vs_two_token": 2.23
+    },
+    {
+      "op": "fused_binary_rerank_prob",
+      "batch": 512,
+      "vocab": 151936,
+      "max_abs_err": 1e-07,
+      "full_vocab_softmax_ms": 1.7608,
+      "two_token_eager_ms": 0.0092,
+      "triton_ms": 0.0043,
+      "speedup_vs_full_softmax": 414.3,
+      "speedup_vs_two_token": 2.16
+    },
+    {
+      "op": "fused_binary_rerank_prob",
+      "batch": 1024,
+      "vocab": 151936,
+      "max_abs_err": 1e-07,
+      "full_vocab_softmax_ms": 3.509,
+      "two_token_eager_ms": 0.0092,
+      "triton_ms": 0.0049,
+      "speedup_vs_full_softmax": 710.1,
+      "speedup_vs_two_token": 1.86
+    }
+  ]
+}

@@ -1,0 +1,57 @@
+{
+  "engine": "sglang",
+  "label": "bf16_noradix",
+  "model": "Qwen/Qwen3-Reranker-4B",
+  "max_tokens": 1,
+  "num_requests": 212,
+  "runs": [
+    {
+      "concurrency": 1,
+      "wall_sec": 5.232,
+      "req_per_sec": 40.52,
+      "output_tok_per_sec": 40.5,
+      "ttft_p50_ms": 20.32,
+      "ttft_p95_ms": 25.38,
+      "tpot_p50_ms": 0.0,
+      "tpot_p95_ms": 0.0,
+      "e2e_p50_ms": 20.65,
+      "e2e_p95_ms": 25.62
+    },
+    {
+      "concurrency": 8,
+      "wall_sec": 1.857,
+      "req_per_sec": 114.18,
+      "output_tok_per_sec": 114.2,
+      "ttft_p50_ms": 68.07,
+      "ttft_p95_ms": 78.52,
+      "tpot_p50_ms": 0.0,
+      "tpot_p95_ms": 0.0,
+      "e2e_p50_ms": 68.97,
+      "e2e_p95_ms": 79.1
+    },
+    {
+      "concurrency": 32,
+      "wall_sec": 1.675,
+      "req_per_sec": 126.55,
+      "output_tok_per_sec": 126.6,
+      "ttft_p50_ms": 238.88,
+      "ttft_p95_ms": 308.01,
+      "tpot_p50_ms": 0.0,
+      "tpot_p95_ms": 0.0,
+      "e2e_p50_ms": 241.76,
+      "e2e_p95_ms": 309.31
+    },
+    {
+      "concurrency": 64,
+      "wall_sec": 3.26,
+      "req_per_sec": 65.03,
+      "output_tok_per_sec": 65.0,
+      "ttft_p50_ms": 443.39,
+      "ttft_p95_ms": 2283.85,
+      "tpot_p50_ms": 0.0,
+      "tpot_p95_ms": 0.0,
+      "e2e_p50_ms": 448.14,
+      "e2e_p95_ms": 2287.56
+    }
+  ]
+}

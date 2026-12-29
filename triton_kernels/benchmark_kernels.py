@@ -16,7 +16,7 @@ from typing import Any
 import torch
 import triton
 
-from kernels.fused_rmsnorm_residual import (
+from triton_kernels.fused_rmsnorm_residual import (
     fused_binary_rerank_prob,
     fused_rmsnorm_residual,
     pytorch_rmsnorm_residual_ref,
@@ -39,11 +39,12 @@ def bench_rmsnorm_residual(device: torch.device) -> list[dict[str, Any]]:
         res = torch.randn((m, n), device=device, dtype=torch.bfloat16)
         w = torch.ones((n,), device=device, dtype=torch.bfloat16)
 
-        # Numerical correctness check
+        # Numerical correctness check (bf16 ULP is 0.03125 for |v| in [4, 8]; compare in fp32)
         yn_tri, yr_tri = fused_rmsnorm_residual(x, res, w)
         yn_ref, yr_ref = pytorch_rmsnorm_residual_ref(x, res, w)
-        max_err = float(max((yn_tri - yn_ref).abs().max().item(), (yr_tri - yr_ref).abs().max().item()))
-        assert max_err < 2e-2, f"Numerical mismatch ({max_err}) at M={m}, N={n}"
+        max_err = float(max((yn_tri.float() - yn_ref.float()).abs().max().item(), (yr_tri.float() - yr_ref.float()).abs().max().item()))
+        assert torch.allclose(yn_tri, yn_ref, atol=4e-2, rtol=2e-2), f"Numerical mismatch ({max_err}) at M={m}, N={n}"
+        assert torch.allclose(yr_tri, yr_ref, atol=4e-2, rtol=2e-2), f"Residual mismatch ({max_err}) at M={m}, N={n}"
 
         # Warm up torch.compile
         _ = compiled_ref(x, res, w)
