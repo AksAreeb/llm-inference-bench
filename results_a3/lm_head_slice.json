@@ -1,0 +1,58 @@
+{
+  "model": "Qwen/Qwen3-Reranker-4B",
+  "gpu_name": "NVIDIA GeForce RTX 4090",
+  "runs": [
+    {
+      "batch_size": 16,
+      "num_requests": 512,
+      "full_lm_head_sec": 5.1629,
+      "sliced_2col_sec": 4.7194,
+      "full_req_per_sec": 99.17,
+      "sliced_req_per_sec": 108.49,
+      "e2e_speedup": 1.094,
+      "full_peak_vram_gb": 9.01,
+      "sliced_peak_vram_gb": 7.77,
+      "vram_saved_gb": 1.241,
+      "max_prob_diff": 0.0309671
+    },
+    {
+      "batch_size": 32,
+      "num_requests": 512,
+      "full_lm_head_sec": 5.7934,
+      "sliced_2col_sec": 5.2748,
+      "full_req_per_sec": 88.38,
+      "sliced_req_per_sec": 97.07,
+      "e2e_speedup": 1.098,
+      "full_peak_vram_gb": 10.661,
+      "sliced_peak_vram_gb": 7.99,
+      "vram_saved_gb": 2.672,
+      "max_prob_diff": 0.0372968
+    },
+    {
+      "batch_size": 64,
+      "num_requests": 512,
+      "full_lm_head_sec": 6.3269,
+      "sliced_2col_sec": 5.7635,
+      "full_req_per_sec": 80.92,
+      "sliced_req_per_sec": 88.83,
+      "e2e_speedup": 1.098,
+      "full_peak_vram_gb": 13.771,
+      "sliced_peak_vram_gb": 8.428,
+      "vram_saved_gb": 5.344,
+      "max_prob_diff": 0.0312093
+    },
+    {
+      "batch_size": 128,
+      "num_requests": 512,
+      "full_lm_head_sec": 7.0975,
+      "sliced_2col_sec": 6.0761,
+      "full_req_per_sec": 72.14,
+      "sliced_req_per_sec": 84.27,
+      "e2e_speedup": 1.168,
+      "full_peak_vram_gb": 20.315,
+      "sliced_peak_vram_gb": 9.308,
+      "vram_saved_gb": 11.008,
+      "max_prob_diff": 0.0304901
+    }
+  ]
+}
