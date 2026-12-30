@@ -1,0 +1,60 @@
+{
+  "model": "Qwen/Qwen3-4B",
+  "unconstrained": {
+    "mode": "unconstrained_prompt",
+    "concurrency": 32,
+    "num_requests": 285,
+    "wall_sec": 6.639,
+    "req_per_sec": 42.93,
+    "output_tok_per_sec": 1951.1,
+    "ttft_p50_ms": 93.02,
+    "ttft_p95_ms": 309.99,
+    "tpot_p50_ms": 13.57,
+    "tpot_p95_ms": 14.73,
+    "raw_json_valid_pct": 99.65,
+    "schema_valid_pct": 99.65,
+    "gold_seed_family_recall": 0.6176,
+    "gold_seed_hits": "21/34",
+    "relation_counts": {
+      "renamed_from": 37,
+      "same_legal_entity": 14,
+      "same_corporate_family": 87,
+      "PARSE_ERROR": 1,
+      "distinct": 20,
+      "affiliated_with": 82,
+      "subsidiary_of": 42,
+      "parent_of": 2
+    }
+  },
+  "xgrammar_constrained": {
+    "mode": "xgrammar_json_schema",
+    "concurrency": 32,
+    "num_requests": 285,
+    "wall_sec": 6.801,
+    "req_per_sec": 41.91,
+    "output_tok_per_sec": 1902.3,
+    "ttft_p50_ms": 96.75,
+    "ttft_p95_ms": 226.64,
+    "tpot_p50_ms": 14.16,
+    "tpot_p95_ms": 15.21,
+    "raw_json_valid_pct": 100.0,
+    "schema_valid_pct": 100.0,
+    "gold_seed_family_recall": 0.6471,
+    "gold_seed_hits": "22/34",
+    "relation_counts": {
+      "renamed_from": 37,
+      "same_legal_entity": 15,
+      "same_corporate_family": 87,
+      "distinct": 20,
+      "affiliated_with": 82,
+      "subsidiary_of": 42,
+      "parent_of": 2
+    }
+  },
+  "fsm_overhead": {
+    "ttft_p50_delta_ms": 3.73,
+    "tpot_p50_delta_ms": 0.59,
+    "tok_per_sec_ratio": 0.975,
+    "schema_validity_gain_pp": 0.35
+  }
+}
