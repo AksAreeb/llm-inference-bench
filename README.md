@@ -5,10 +5,12 @@ Reproducible LLM inference, structured-decoding, multi-tenant serving, and custo
 ---
 
 ## 1. Custom Fused Triton Kernels (`triton_kernels/`)
-- **`fused_rmsnorm_residual`** fuses `x + residual` and `RMSNorm(x + residual) * weight` into a single SRAM pass (eliminating intermediate HBM reads/writes).
-- Achieved **`893 GB/s` (`88.6%` of RTX 4090 `1,008 GB/s` HBM peak)** and up to **`5.94×` speedup** over PyTorch eager (`0.150ms` vs `0.893ms` at `M=4096, N=4096`), beating `torch.compile` across all 6 tested hidden dimensions (`2560, 4096, 8192`).
+- **`fused_rmsnorm_residual`** (`triton_kernels/fused_rmsnorm_residual.py`): fuses `x + residual` and `RMSNorm(x + residual) * weight` into a single SRAM pass (eliminating intermediate HBM reads/writes). Achieved **`893 GB/s` (`88.6%` of RTX 4090 `1,008 GB/s` HBM peak)** and up to **`5.94×` speedup** over PyTorch eager (`0.150ms` vs `0.893ms` at `M=4096, N=4096`), beating `torch.compile` across all 6 tested hidden dimensions (`2560, 4096, 8192`).
+- **`fused_w8a16_gemv`** (`triton_kernels/fused_int8_gemv.py`): fuses per-channel `INT8` weight load + on-the-fly FP32 dequantize + dot-product accumulation for memory-bound LLM decode (`M=1..8`, `AI = 2–16 FLOPs/byte`). At `M=1` single-token decode, halving HBM weight bytes beats both PyTorch naive W8A16 (**`4.53×–5.80×`**) and **NVIDIA cuBLAS BF16**: **`1.47×` faster** on `Qwen3-4B` MLP (`9728×2560`, `0.0525ms` vs `0.0773ms`, `0.00000` err) and **`1.46×` faster** on `Llama-8B` MLP (`14336×4096`, `0.0995ms` vs `0.1455ms`, `591 GB/s`). Also exposes the exact **`M >= 4` scalar-SIMT vs. Tensor Core crossover** where cuBLAS BF16 overtakes scalar FP32 accumulation (`0.74×` at `M=4`, `0.40×` at `M=8`), explaining why production W8A16/W4A16 kernels (Marlin) pad `M` onto `mma.sync` Tensor Cores.
 
 ![Fused Triton RMSNorm+Residual HBM Bandwidth](charts/01_triton_hbm_roofline.png)
+
+![Fused Triton W8A16 Decode GEMV](charts/05_triton_w8a16_decode_gemv.png)
 
 ---
 

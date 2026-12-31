@@ -261,11 +261,66 @@ def plot_multilora_and_kv_cliff() -> None:
     plt.close(fig)
 
 
+def plot_w8a16_gemv() -> None:
+    data = json.loads((ROOT / "results" / "triton_w8a16_gemv.json").read_text(encoding="utf-8"))
+    rows = data["w8a16_decode_gemv"]
+    m1_rows = [r for r in rows if r["M"] == 1]
+    llama_rows = [r for r in rows if "14336x4096" in r["label"]]
+
+    fig, (ax1, ax2) = plt.subplots(1, 2, figsize=(11.0, 4.5), dpi=160)
+
+    # Panel 1: M=1 single-token decode latency across LLM shapes
+    labels1 = [r["label"].replace(" (", "\n(") for r in m1_rows]
+    x1 = np.arange(len(labels1))
+    w = 0.26
+    ax1.bar(x1 - w, [r["naive_w8a16_ms"] for r in m1_rows], w, label="PyTorch Naive W8A16", color=C_SLATE)
+    ax1.bar(x1, [r["cublas_bf16_ms"] for r in m1_rows], w, label="cuBLAS BF16", color=C_ORANGE)
+    b3 = ax1.bar(x1 + w, [r["triton_w8a16_ms"] for r in m1_rows], w, label="Triton Fused W8A16", color=C_BLUE)
+    for rect, r in zip(b3, m1_rows):
+        ax1.text(
+            rect.get_x() + rect.get_width() / 2,
+            rect.get_height() + 0.012,
+            f"{r['speedup_vs_cublas_bf16']:.2f}x\nvs BF16",
+            ha="center",
+            va="bottom",
+            fontsize=8,
+            fontweight="bold",
+            color=C_BLUE,
+        )
+    ax1.set_xticks(x1)
+    ax1.set_xticklabels(labels1, fontsize=8.5)
+    ax1.set_ylim(0, 0.68)
+    ax1.set_ylabel("Latency (ms, lower is better)")
+    ax1.set_title("M=1 Decode: Beats cuBLAS BF16 up to 1.47x (5.8x vs Naive)")
+    ax1.legend(loc="upper left")
+
+    # Panel 2: Scalar SIMT vs Tensor Core crossover across M=1, 4, 8 (Llama-8B MLP)
+    ms = [r["M"] for r in llama_rows]
+    x2 = np.arange(len(ms))
+    ax2.plot(x2, [r["cublas_bf16_ms"] for r in llama_rows], marker="o", linewidth=2.2, color=C_ORANGE, label="cuBLAS BF16 (Tensor Cores)")
+    ax2.plot(x2, [r["triton_w8a16_ms"] for r in llama_rows], marker="s", linewidth=2.2, color=C_BLUE, label="Triton Scalar W8A16 (FP32 SIMT)")
+    ax2.plot(x2, [r["naive_w8a16_ms"] for r in llama_rows], marker="^", linestyle="--", color=C_SLATE, label="PyTorch Naive W8A16")
+    for i, r in enumerate(llama_rows):
+        ax2.text(i, r["triton_w8a16_ms"] + 0.025, f"{r['speedup_vs_cublas_bf16']:.2f}x", ha="center", fontsize=8.5, fontweight="bold", color=C_BLUE)
+    ax2.set_xticks(x2)
+    ax2.set_xticklabels([f"M={m}\n(AI={r['arithmetic_intensity_flops_per_byte']:.0f} F/B)" for m, r in zip(ms, llama_rows)])
+    ax2.set_ylim(0, 0.72)
+    ax2.set_ylabel("Latency (ms, lower is better)")
+    ax2.set_title("Llama-8B MLP: M=1 Bandwidth Win vs. M>=4 Tensor-Core Crossover")
+    ax2.legend(loc="upper left")
+
+    fig.suptitle("Custom Triton Fused W8A16 (INT8) Decode GEMV on RTX 4090", fontsize=12.5, fontweight="bold", y=1.01)
+    fig.tight_layout()
+    fig.savefig(CHARTS / "05_triton_w8a16_decode_gemv.png", dpi=160, bbox_inches="tight")
+    plt.close(fig)
+
+
 def main() -> int:
     plot_triton_hbm()
     plot_lm_head_slice()
     plot_vllm_vs_sglang()
     plot_multilora_and_kv_cliff()
+    plot_w8a16_gemv()
     for p in sorted(CHARTS.glob("*.png")):
         print(f"WROTE {p.name} ({p.stat().st_size:,} bytes)")
     return 0
