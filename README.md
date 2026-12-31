@@ -1,59 +1,67 @@
 # llm-inference-bench
 
-Reproducible LLM inference, structured-decoding, multi-tenant serving, and custom Triton GPU kernel benchmark suite. All numbers below were measured on an **NVIDIA RTX 4090 (24 GB, `1,008 GB/s` theoretical HBM peak)** using `Qwen/Qwen3-Reranker-4B` (with and without MACE LoRA) and `Qwen/Qwen3-4B`, with every raw JSON artifact committed in `results/`, `results_a3/`, and `results_ml/`.
+GPU kernel and LLM serving benchmarks I ran on a single RTX 4090 (24 GB, 1,008 GB/s HBM) while working on a 4B Qwen3 entity-resolution reranker and testing how vLLM, SGLang, and Triton behave under different loads.
 
----
+All raw JSON outputs are in `results/`, `results_a3/`, and `results_ml/`.
 
-## 1. Custom Fused Triton Kernels (`triton_kernels/`)
-- **`fused_rmsnorm_residual`** (`triton_kernels/fused_rmsnorm_residual.py`): fuses `x + residual` and `RMSNorm(x + residual) * weight` into a single SRAM pass (eliminating intermediate HBM reads/writes). Achieved **`893 GB/s` (`88.6%` of RTX 4090 `1,008 GB/s` HBM peak)** and up to **`5.94×` speedup** over PyTorch eager (`0.150ms` vs `0.893ms` at `M=4096, N=4096`), beating `torch.compile` across all 6 tested hidden dimensions (`2560, 4096, 8192`).
-- **`fused_w8a16_gemv`** (`triton_kernels/fused_int8_gemv.py`): fuses per-channel `INT8` weight load + on-the-fly FP32 dequantize + dot-product accumulation for memory-bound LLM decode (`M=1..8`, `AI = 2–16 FLOPs/byte`). At `M=1` single-token decode, halving HBM weight bytes beats both PyTorch naive W8A16 (**`4.53×–5.80×`**) and **NVIDIA cuBLAS BF16**: **`1.47×` faster** on `Qwen3-4B` MLP (`9728×2560`, `0.0525ms` vs `0.0773ms`, `0.00000` err) and **`1.46×` faster** on `Llama-8B` MLP (`14336×4096`, `0.0995ms` vs `0.1455ms`, `591 GB/s`). Also exposes the exact **`M >= 4` scalar-SIMT vs. Tensor Core crossover** where cuBLAS BF16 overtakes scalar FP32 accumulation (`0.74×` at `M=4`, `0.40×` at `M=8`), explaining why production W8A16/W4A16 kernels (Marlin) pad `M` onto `mma.sync` Tensor Cores.
+## Triton kernels (`triton_kernels/`)
+
+### Fused RMSNorm + residual (`fused_rmsnorm_residual.py`)
+Combines `x + residual` and `RMSNorm(x + residual) * weight` into one pass so the intermediate tensor stays in SRAM instead of going back to HBM. Across 6 hidden sizes (`2560`, `4096`, `8192` in bf16), it hit up to 893 GB/s (88.6% of the 4090's theoretical HBM peak), up to 5.94x faster than PyTorch eager (`0.150 ms` vs `0.893 ms` at `4096x4096`), and slightly ahead of `torch.compile` on every shape tested.
 
 ![Fused Triton RMSNorm+Residual HBM Bandwidth](charts/01_triton_hbm_roofline.png)
 
+### Fused INT8 decode GEMV (`fused_int8_gemv.py`)
+For single-token decode (`M=1`), linear layers are memory-bandwidth bound (~2 FLOPs/byte), so storing weights as per-channel INT8 cuts weight reads in half compared to bf16. Naive PyTorch dequantization writes a bf16 copy back to HBM before the matmul and ends up slower than bf16. Fusing the INT8 load and fp32 dequantize in registers beat cuBLAS bf16 at `M=1` on the larger MLP layers:
+
+- Qwen3-4B MLP (`9728x2560`, `M=1`): `0.0525 ms` vs `0.0773 ms` cuBLAS bf16 (1.47x) and `0.2376 ms` naive W8A16 (4.53x)
+- Llama-8B MLP (`14336x4096`, `M=1`): `0.0995 ms` (591 GB/s) vs `0.1455 ms` cuBLAS bf16 (1.46x) and `0.5770 ms` naive W8A16 (5.80x)
+- Llama-8B Attn (`4096x4096`, `M=1`): `0.0461 ms` vs `0.0574 ms` cuBLAS bf16 (1.25x)
+
+At `M=4` and `M=8`, cuBLAS bf16 pulled ahead (`0.74x` and `0.40x`) because my kernel uses scalar fp32 accumulation while cuBLAS pads small batches onto Tensor Cores.
+
 ![Fused Triton W8A16 Decode GEMV](charts/05_triton_w8a16_decode_gemv.png)
 
----
+## Slicing `W_lm_head` for binary reranking (`serving/bench_lm_head_slice.py`)
 
-## 2. `W_lm_head` 2-Column Slicing (`serving/bench_lm_head_slice.py`)
-- For binary rerankers (`yes`/`no`), projecting the hidden state through the full `[151,936, 2,560]` language-model head allocates gigabytes of unused logits in HBM.
-- Slicing `W_lm_head` to `[2, 2,560]` **before** the final matmul on `Qwen/Qwen3-Reranker-4B` delivered **`+16.8%` end-to-end throughput** (`72.1 → 84.3 req/s` at `B=128`) and cut peak GPU VRAM by **`11.01 GB` (`-54.2%`, `20.32 → 9.31 GB`)**.
+A yes/no reranker only needs 2 logits out of Qwen3's 151,936-token vocabulary. Slicing `W_lm_head` from `[151936, 2560]` down to `[2, 2560]` before the final matmul avoided allocating the full logits tensor: at `B=128`, peak VRAM dropped from `20.32 GB` to `9.31 GB` (-11.01 GB / -54.2%) and end-to-end throughput went from `72.1` to `84.3 req/s` (+16.8%).
 
 ![W_lm_head 2-Column Slice VRAM & Throughput](charts/02_lm_head_vram_and_throughput.png)
 
----
+## Prefix caching and FP8: vLLM vs SGLang (`serving/bench_vllm_vs_sglang.py`)
 
-## 3. Apples-to-Apples Prefix Caching & FP8 Quantization (`serving/bench_vllm_vs_sglang.py`)
-- Shared-prefix entity-resolution reranking (`212` pairs, `Qwen/Qwen3-Reranker-4B`, BF16, base model, no LoRA, `c=64`):
-  - **vLLM APC OFF:** `133.9 req/s` (`TTFT p50=402.8ms`, `p95=560.1ms`)
-  - **vLLM APC ON:** **`239.4 req/s`** (`+78.8%`; `TTFT p50=248.0ms`, `p95=357.3ms`)
-  - **SGLang RadixAttention ON:** **`326.5 req/s`** (`+36.4%` over base vLLM APC, **`5.02×`** over SGLang no-cache `65.0 req/s`; `TTFT p95=307.0ms`)
-- **FP8 + LoRA accuracy verification:** vLLM native `FP8 + LoRA + APC` cut `c=1` TTFT by **`-13.0%`** (`20.2 → 17.6ms`) and raised `c=8` throughput **`+16.4%`** (`165.2 → 192.2 req/s`) with **`0.0%` accuracy loss** on the sealed 212-pair human-gold test set.
+Tested on 212 shared-prefix reranking prompts with base `Qwen/Qwen3-Reranker-4B` (bf16, no LoRA) at concurrency 1 to 64. At `c=64`:
+
+| Setup | Throughput | TTFT p50 | TTFT p95 |
+|---|---:|---:|---:|
+| vLLM (prefix cache off) | 133.9 req/s | 402.8 ms | 560.1 ms |
+| vLLM (APC on) | 239.4 req/s | 248.0 ms | 357.3 ms |
+| SGLang (RadixAttention off) | 65.0 req/s | 1,622.6 ms | 2,284.0 ms |
+| SGLang (RadixAttention on) | 326.5 req/s | 178.9 ms | 307.0 ms |
+
+Also compared vLLM `FP8 + LoRA + APC` against `BF16 + LoRA + APC`: FP8 cut `c=1` TTFT by 13.0% (`20.2 ms` to `17.6 ms`) and raised `c=8` throughput by 16.4% (`165.2` to `192.2 req/s`), with identical predictions on the 212-pair test set.
 
 ![vLLM APC vs SGLang RadixAttention](charts/03_vllm_vs_sglang_prefix_caching.png)
 
----
+## Multi-LoRA and KV-cache contention (`serving/bench_multilora_kv_contention.py`)
 
-## 4. Multi-LoRA Scheduling & Multi-Tenant KV-Cache Contention (`serving/bench_multilora_kv_contention.py`)
-- **Multi-LoRA scaling (`K = 1, 4, 8, 16` concurrent rank-16 LoRAs, `Qwen3-4B`, `c=32`):** throughput held flat up to `K=8` (`48.5 → 48.1 req/s`), then dropped **`-11.8%`** at `K=16` (`42.7 req/s`) while decode `TPOT p50` rose **`+31.3%`** (`13.65 → 17.92ms`) and `TTFT p95` rose **`+42.3%`** (`294.8 → 419.5ms`).
-- **Multi-tenant KV-cache eviction cliff (`T = 1, 4, 16, 64` distinct ~900-token tenant prefixes, `c=32`, live vLLM Prometheus `/metrics`):**
-  - `T=1..4` sustained `93.5% → 92.0%` prefix-cache hit rate (`46.4 → 43.6 req/s`, `TTFT p50 ~180ms`).
-  - At `T=16`, cache hit rate collapsed to **`4.80%`** (**`0.24%`** at `T=64`), crashing throughput **`5.15×`** (`46.4 → 9.0 req/s`), exploding `TTFT p50` **`12.2×`** (`180.9 → 2,210.9ms`), and more than doubling decode `TPOT` (`16.21 → 40.31ms`) via chunked-prefill interference—quantifying why multi-tenant serving requires prefix-aware / tenant-affinity routing.
+Two multi-tenant tests on `Qwen/Qwen3-4B` in vLLM at `c=32`, scraping `/metrics` for live prefix-cache hit counts:
+
+1. **Active rank-16 LoRAs (`K = 1, 4, 8, 16`)**: throughput held around `48.5 req/s` through `K=8`, then dropped to `42.7 req/s` (-11.8%) at `K=16`, with decode TPOT rising from `13.65 ms` to `17.92 ms` (+31.3%) and p95 TTFT from `294.8 ms` to `419.5 ms`.
+2. **Distinct ~900-token tenant prefixes (`T = 1, 4, 16, 64`, `--gpu-memory-utilization 0.50`)**: `T=1` and `T=4` stayed above 92% cache hit rate (`46.4` and `43.6 req/s`, p50 TTFT ~180 ms). Once active prefixes outgrew the KV cache at `T=16`, cache hits fell to 4.8% (0.24% at `T=64`), throughput dropped to `9.0 req/s` (5.15x slower), p50 TTFT jumped to `2,211 ms` (12.2x), and decode TPOT rose from `16.2 ms` to `40.3 ms`.
 
 ![Multi-LoRA Scaling & KV-Cache Eviction Cliff](charts/04_multilora_and_kv_eviction_cliff.png)
 
----
+## Structured JSON decoding (`serving/bench_xgrammar_entity_relations.py`)
 
-## 5. `vLLM xgrammar` FSM-Constrained JSON Decoding (`serving/bench_xgrammar_entity_relations.py`)
-- On `Qwen/Qwen3-4B` (`285` Canadian corporate-family/rebrand pairs, `c=32`), `xgrammar` JSON Schema FSM guaranteed **`100.0%` schema validity (`285/285`)** vs `99.65%` unconstrained with only **`2.5%` throughput overhead** (`1,951.1 → 1,902.3 tok/s`, `+3.73ms` p50 TTFT, `+0.59ms/tok` p50 TPOT), extracting `250` corporate-family / rebrand / affiliation edges (`22/34` zero-shot gold-seed recall).
+Compared unconstrained JSON prompting vs vLLM's `xgrammar` JSON Schema FSM on 285 organization-pair classification prompts (`Qwen/Qwen3-4B`, `c=32`). `xgrammar` brought schema validity from 99.65% (1 parse error) to 100% (`285/285`) at a 2.5% throughput cost (`1,951` vs `1,902 tok/s`, +3.7 ms p50 TTFT, +0.59 ms/tok TPOT).
 
----
-
-## Reproduce
+## Running locally
 
 ```bash
-# Re-generate all 4 charts from committed JSON results
+# Regenerate charts from the saved JSON files
 python scripts/plot_benchmarks.py
 
-# Run full GPU benchmark suite on a CUDA machine
+# Run the GPU suite on a Linux CUDA box
 bash scripts/run_all_benchmarks_runpod.sh
 ```

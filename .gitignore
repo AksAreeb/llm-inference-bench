@@ -1,4 +1,7 @@
 __pycache__/
 *.pyc
 .venv/
-results/*.log
+*.log
+.env
+.env.*
+results_a3/entity_relations_extracted.jsonl
