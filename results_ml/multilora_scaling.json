@@ -1,0 +1,69 @@
+{
+  "mode": "multilora",
+  "base_model": "Qwen/Qwen3-4B",
+  "concurrency": 32,
+  "max_tokens": 32,
+  "num_requests": 160,
+  "runs": [
+    {
+      "active_tenants_or_loras": 1,
+      "num_requests": 160,
+      "wall_sec": 3.301,
+      "req_per_sec": 48.47,
+      "output_tok_per_sec": 1516.0,
+      "ttft_p50_ms": 219.58,
+      "ttft_p95_ms": 294.82,
+      "tpot_p50_ms": 13.65,
+      "tpot_p95_ms": 17.04,
+      "prefix_cache_hit_rate_pct": 83.35,
+      "prefix_cache_hits_delta": 61696.0,
+      "prefix_cache_queries_delta": 74020.0,
+      "preemptions_delta": 0
+    },
+    {
+      "active_tenants_or_loras": 4,
+      "num_requests": 160,
+      "wall_sec": 3.265,
+      "req_per_sec": 49.01,
+      "output_tok_per_sec": 1531.5,
+      "ttft_p50_ms": 178.13,
+      "ttft_p95_ms": 313.93,
+      "tpot_p50_ms": 14.51,
+      "tpot_p95_ms": 16.71,
+      "prefix_cache_hit_rate_pct": 84.91,
+      "prefix_cache_hits_delta": 62848.0,
+      "prefix_cache_queries_delta": 74020.0,
+      "preemptions_delta": 0
+    },
+    {
+      "active_tenants_or_loras": 8,
+      "num_requests": 160,
+      "wall_sec": 3.327,
+      "req_per_sec": 48.09,
+      "output_tok_per_sec": 1496.4,
+      "ttft_p50_ms": 147.58,
+      "ttft_p95_ms": 312.76,
+      "tpot_p50_ms": 15.93,
+      "tpot_p95_ms": 17.98,
+      "prefix_cache_hit_rate_pct": 87.85,
+      "prefix_cache_hits_delta": 65024.0,
+      "prefix_cache_queries_delta": 74020.0,
+      "preemptions_delta": 0
+    },
+    {
+      "active_tenants_or_loras": 16,
+      "num_requests": 160,
+      "wall_sec": 3.743,
+      "req_per_sec": 42.74,
+      "output_tok_per_sec": 1333.3,
+      "ttft_p50_ms": 154.89,
+      "ttft_p95_ms": 419.47,
+      "tpot_p50_ms": 17.92,
+      "tpot_p95_ms": 19.89,
+      "prefix_cache_hit_rate_pct": 85.77,
+      "prefix_cache_hits_delta": 63488.0,
+      "prefix_cache_queries_delta": 74020.0,
+      "preemptions_delta": 0
+    }
+  ]
+}

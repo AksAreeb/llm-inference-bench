@@ -13,6 +13,13 @@ Reproducible LLM inference, structured-decoding, and GPU kernel benchmark suite 
    - **vLLM native FP8 + LoRA + APC vs. BF16 + LoRA + APC:** `-13.0%` `c=1` TTFT (`20.2 → 17.6ms`) and `+16.4%` `c=8` throughput (`165.2 → 192.2 req/s`) with **`0.0%` accuracy loss** on the sealed 212-pair human-gold test set.
 3. **vLLM `xgrammar` FSM-Constrained JSON Decoding** (`serving/bench_xgrammar_entity_relations.py`):
    - On `Qwen/Qwen3-4B` (`285` Canadian corporate-family/rebrand pairs, `c=32`), `xgrammar` JSON Schema FSM guarantees **`100.0%` schema validity (`285/285`)** with only **`2.5%` throughput overhead** (`1,951.1 → 1,902.3 tok/s`, `+3.73ms` p50 TTFT, `+0.59ms/tok` p50 TPOT), extracting `250` corporate-family / rebrand / affiliation edges (`22/34` zero-shot gold-seed recall).
+4. **Multi-LoRA Scheduling & Multi-Tenant KV-Cache Contention** (`serving/bench_multilora_kv_contention.py`, `results_ml/`):
+   - **Multi-LoRA scaling (`Qwen/Qwen3-4B`, `c=32`, rank-16 LoRAs):** throughput holds flat from `K=1 → 8` concurrent LoRAs (`48.5 → 48.1 req/s`), then at `K=16` drops **`-11.8%`** (`42.7 req/s`) while decode `TPOT p50` climbs **`+31.3%`** (`13.65 → 17.92ms`) and `TTFT p95` rises **`+42.3%`** (`294.8 → 419.5ms`).
+   - **Multi-tenant KV-cache / prefix-cache eviction cliff (`T=1, 4, 16, 64` distinct ~900-token tenant prefixes, `c=32`, live vLLM `/metrics`):**
+     - `T=1`: `93.54%` cache hit → `46.43 req/s` (`1,466 tok/s`), `TTFT p50=180.9ms`, `TPOT=16.21ms`
+     - `T=4`: `91.99%` cache hit → `43.56 req/s` (`1,372 tok/s`), `TTFT p50=179.5ms`, `TPOT=17.18ms`
+     - `T=16` *(eviction cliff)*: cache hit collapses to **`4.80%`** → throughput crashes **`5.0×`** (`9.38 req/s`), `TTFT p50` jumps **`12.0×`** (`2,163.7ms`), `TPOT` doubles (`39.23ms`)
+     - `T=64` *(thrashing)*: **`0.24%`** cache hit → `9.02 req/s` (**`5.15×` slower**), `TTFT p50=2,210.9ms` (**`12.2×` worse**), `TPOT=40.31ms` (**`2.49×` worse**).
 
 ## Quick start (on a Linux CUDA GPU machine)
 
